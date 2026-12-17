@@ -1,0 +1,29 @@
+{
+  "project": "FlurryFort \u2014 Merry Christmas Edition",
+  "teams": [
+    "red",
+    "blue"
+  ],
+  "character_health_states": [
+    "health_100.png",
+    "health_60_hat_off.png",
+    "health_30_hat_scarf_off.png",
+    "health_10_gloves_off.png",
+    "fall_over.png"
+  ],
+  "knockout_rule": "Final fall_over.png pose: no hat, no scarf, no mittens; damaged coat remains.",
+  "display_individual_health_bars": false,
+  "background_count": 10,
+  "crystal_tree_states": [
+    "tree_healthy.png",
+    "tree_damaged.png",
+    "tree_critical.png",
+    "tree_destroyed.png"
+  ],
+  "source_sheets": [
+    "red_health_states_source.png",
+    "blue_health_states_source.png",
+    "red_action_and_fall_reference.png",
+    "complete_art_direction_board.png"
+  ]
+}

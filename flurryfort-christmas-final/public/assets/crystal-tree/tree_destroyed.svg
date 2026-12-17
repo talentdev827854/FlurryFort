@@ -1,0 +1,10 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="512" height="640" viewBox="0 0 512 640">
+        <defs><radialGradient id="snow"><stop stop-color="#fff"/><stop offset="1" stop-color="#b9e9fa"/></radialGradient><linearGradient id="shard" x1="0" y1="0" x2="1" y2="1"><stop stop-color="#e4ffff"/><stop offset=".55" stop-color="#63d5f4"/><stop offset="1" stop-color="#2376b5"/></linearGradient></defs>
+        <ellipse cx="256" cy="548" rx="190" ry="48" fill="#9fd9f0" opacity=".45"/><ellipse cx="256" cy="536" rx="165" ry="35" fill="url(#snow)" stroke="#7bb9d5" stroke-width="7"/>
+        <path d="M250 470 l-70 -115 46 9 -4 -92 36 62 40 -90 -7 120 54 -22 -76 128z" fill="url(#shard)" stroke="#205b88" stroke-width="10" stroke-linejoin="round"/>
+        <path d="M130 500 l-30 -90 55 25 20 -75 40 92z M365 505 l35 -100 -58 22 -18 -70 -36 105z" fill="url(#shard)" stroke="#205b88" stroke-width="8" stroke-linejoin="round"/>
+        <path d="M230 505 l-12 -80 42 35 24 -74 8 116z" fill="#d9ffff" opacity=".8"/>
+        <path d="M110 515 l-15 -45 40 10z M400 520 l18 -50 -42 20z" fill="#7ee3fa" stroke="#205b88" stroke-width="6"/>
+        <circle cx="150" cy="540" r="10" fill="#f6c84d"/><circle cx="365" cy="542" r="12" fill="#ed6b9b"/>
+        <path d="M210 525 l-18 -25 20 -15 22 24z M300 530 l20 -36 22 20 -14 24z" fill="#f7ffff" stroke="#4d9fcb" stroke-width="5"/>
+        </svg>

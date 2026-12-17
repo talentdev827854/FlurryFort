@@ -1,0 +1,36 @@
+{
+  "displayHealthBars": false,
+  "stages": [
+    {
+      "minPercent": 76,
+      "maxPercent": 100,
+      "asset": "health_100.png",
+      "visual": "hat, scarf, mittens and clean coat"
+    },
+    {
+      "minPercent": 51,
+      "maxPercent": 75,
+      "asset": "health_60_hat_off.png",
+      "visual": "hat removed; scarf and mittens remain"
+    },
+    {
+      "minPercent": 26,
+      "maxPercent": 50,
+      "asset": "health_30_hat_scarf_off.png",
+      "visual": "hat and scarf removed; mittens remain"
+    },
+    {
+      "minPercent": 1,
+      "maxPercent": 25,
+      "asset": "health_10_gloves_off.png",
+      "visual": "hat, scarf and mittens removed; coat visibly scuffed"
+    },
+    {
+      "minPercent": 0,
+      "maxPercent": 0,
+      "asset": "fall_over.png",
+      "visual": "final knockout pose lying on the snow; no hat, scarf or mittens"
+    }
+  ],
+  "notes": "HP is stored internally. Do not render individual snowman health bars. On KO, show fall_over.png briefly, then snow puff, then respawn in the original outfit."
+}

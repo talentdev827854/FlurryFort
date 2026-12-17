@@ -1,0 +1,115 @@
+* {
+  box-sizing: border-box;
+  margin: 0;
+  padding: 0;
+  font-family: "Arial Rounded MT Bold", "Trebuchet MS", "Segoe UI", Roboto, Helvetica, Arial, sans-serif;
+}
+
+.app {
+  position: relative;
+  display: flex;
+  flex-direction: column;
+  justify-content: center;
+  align-items: center;
+  height: 100vh;
+  gap: 1.5vh;
+  padding: 12px;
+  overflow: hidden;
+  background: #cfe9f8;
+}
+
+.scenery {
+  position: absolute;
+  inset: 0;
+  z-index: -1;
+  width: 100%;
+  height: 100%;
+  object-fit: cover;
+}
+
+.logo {
+  /* The picture has empty space above and below the logo. */
+  width: min(84vw, 64vh, 400px);
+  aspect-ratio: 2 / 0.78;
+  object-fit: cover;
+}
+
+.arena {
+  display: flex;
+  align-items: flex-end;
+  justify-content: center;
+}
+
+.tree {
+  height: min(38vh, 46vw, 230px);
+  margin: 0 -2%;
+}
+
+.unit {
+  position: relative;
+  width: min(25vh, 30vw, 150px);
+  margin-bottom: min(4vh, 24px);
+}
+
+.unit img {
+  position: relative;
+  display: block;
+  width: 100%;
+  transform-origin: 50% 94%;
+  animation: sway 2.4s ease-in-out infinite;
+}
+
+/* Ground shadow. */
+.unit::before {
+  content: "";
+  position: absolute;
+  left: 24%;
+  right: 24%;
+  bottom: 2%;
+  height: 10%;
+  border-radius: 50%;
+  background: rgba(74, 104, 150, 0.4);
+}
+
+/* The red snowman faces left, toward the enemy. */
+.unit.red img {
+  scale: -1 1;
+  animation-delay: -1.2s;
+}
+
+@keyframes sway {
+  0%, 100% { rotate: -3deg; }
+  50% { rotate: 3deg; }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .unit img { animation: none; }
+}
+
+.description {
+  max-width: 420px;
+  padding: 6px 16px;
+  border-radius: 16px;
+  background: rgba(255, 255, 255, 0.85);
+  font-size: 0.95em;
+  text-align: center;
+  color: #173d5c;
+}
+
+.start-button {
+  padding: 11px 30px;
+  border: 3px solid #fff4d8;
+  border-radius: 18px;
+  background: linear-gradient(#ffa53d, #e2701d);
+  box-shadow: 0 4px 0 #a94c10, 0 8px 14px rgba(18, 56, 86, 0.3);
+  color: #ffffff;
+  font-size: 1.2em;
+  font-weight: bold;
+  text-shadow: 0 2px 2px rgba(110, 45, 0, 0.6);
+  cursor: pointer;
+}
+
+.start-button:active {
+  transform: translateY(3px);
+  box-shadow: 0 1px 0 #a94c10;
+}

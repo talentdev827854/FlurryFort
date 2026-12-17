@@ -1,0 +1,104 @@
+export type Team = 'red' | 'blue';
+
+export type SnowmanStatus = 'alive' | 'defeated' | 'respawning';
+
+export type GameStatus = 'waiting' | 'playing' | 'victory' | 'defeat' | 'paused';
+
+/** How much clothing a snowman has lost: 0 none, 1 hat, 2 + scarf, 3 + mittens. */
+export type OutfitStage = 0 | 1 | 2 | 3;
+
+export type Vec2 = { x: number; y: number };
+
+export type Rect = { minX: number; maxX: number; minY: number; maxY: number };
+
+export type SnowmanStats = {
+  health: number;
+  attackPower: number;
+  /** Max distance (world units) at which a target can be attacked. */
+  attackRange: number;
+  /** Milliseconds between throws. */
+  attackCooldown: number;
+  /** World units per second. */
+  projectileSpeed: number;
+  /** World units per second (AI movement; red snowmen are dragged). */
+  movementSpeed: number;
+};
+
+export type Snowman = {
+  id: string;
+  team: Team;
+  x: number;
+  y: number;
+  health: number;
+  maxHealth: number;
+  hitCount: number;
+  stats: SnowmanStats;
+  status: SnowmanStatus;
+  /** Ms until this snowman can throw again. */
+  cooldownLeft: number;
+  /** Ms until a defeated snowman respawns. */
+  respawnLeft: number;
+  /** Id of the enemy it is fighting, or TREE_ID while it attacks the Crystal Tree. */
+  targetId: string | null;
+  /** Where the AI wants this snowman to walk (blue only). */
+  goal: Vec2 | null;
+  /** True while the player is dragging this snowman. */
+  dragging: boolean;
+  /** Direction the snowman faces: 1 = right, -1 = left. */
+  facing: 1 | -1;
+};
+
+export type Snowball = {
+  id: string;
+  team: Team;
+  ownerId: string;
+  x: number;
+  y: number;
+  vx: number;
+  vy: number;
+  damage: number;
+  /** Thrown at the Crystal Tree. Other snowballs fly past it. */
+  atTree: boolean;
+  /** Remaining distance the snowball may travel before it melts. */
+  travelLeft: number;
+  /** Distance to the target when thrown (renderers use it to draw the throwing arc). */
+  flightDistance: number;
+  /** Distance flown so far. */
+  traveled: number;
+};
+
+export type BattleEvent =
+  | { type: 'throw'; snowmanId: string; team: Team; x: number; y: number }
+  | { type: 'hit'; targetId: string; team: Team; x: number; y: number; damage: number }
+  | { type: 'treeHit'; integrity: number; x: number; y: number }
+  /** Red stopped an attack on the tree by blocking the snowball or knocking out the thrower. */
+  | { type: 'save'; x: number; y: number }
+  | { type: 'miss'; x: number; y: number }
+  | { type: 'defeated'; snowmanId: string; team: Team; x: number; y: number }
+  | { type: 'respawned'; snowmanId: string; team: Team; x: number; y: number }
+  | { type: 'reinforcement'; snowmanId: string; x: number; y: number }
+  | { type: 'end'; status: 'victory' | 'defeat' };
+
+export type GameState = {
+  redSnowmen: Snowman[];
+  blueSnowmen: Snowman[];
+  snowballs: Snowball[];
+  /** Ms of battle played so far. */
+  elapsedTime: number;
+  /** Ms until the next blue reinforcement attempt. */
+  blueSpawnTimer: number;
+  /** Ms until blue AI re-plans its targets. */
+  aiPlanTimer: number;
+  gameStatus: GameStatus;
+  /** Blue snowmen knocked out by the red team. */
+  knockouts: number;
+  /** What is left of the Crystal Tree. */
+  treeIntegrity: number;
+  /** Ms until the tree can be hurt again. */
+  treeShieldLeft: number;
+  /** Red snowmen lost. */
+  redLosses: number;
+  nextId: number;
+  /** Seeded random state (see rng.ts). */
+  rngState: number;
+};

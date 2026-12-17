@@ -1,0 +1,10 @@
+FLURRYFORT — MERRY CHRISTMAS EDITION
+
+1. Extract this ZIP.
+2. Merge public/assets into the public/assets folder of your existing Devvit project.
+3. Keep package.json, devvit.json and your Reddit starter files.
+4. Read README.md for asset keys, clothing-based health, final fall-over behavior and Crystal Tree logic.
+5. Use the updated examples in src/examples as integration references.
+6. Run your existing dev command (often: npm.cmd run dev).
+
+IMPORTANT: Individual snowman HP bars are not part of the design. The final fall_over.png pose has no hat, scarf or mittens.
