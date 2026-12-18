@@ -1,5 +1,5 @@
 import type * as Phaser from 'phaser';
-import { COLORS, textStyle } from '../game/theme';
+import { COLORS, textStyle } from '../theme';
 import { Button } from './Button';
 import { drawCard } from './card';
 

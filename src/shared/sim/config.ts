@@ -1,4 +1,7 @@
-import type { SnowmanStats } from './types.ts';
+import type { GiftKind, Role, SnowmanStats } from './types.ts';
+
+/** How each kind of blue snowman differs from a soldier (multipliers of the blue stats). */
+type RoleTuning = { health: number; attackPower: number; range: number; cooldown: number; speed: number };
 
 /**
  * Every tunable gameplay number lives here, so balance can be changed
@@ -33,7 +36,7 @@ export const GAME_CONFIG = {
       attackRange: 240,
       attackCooldown: 1100,
       projectileSpeed: 440,
-      /** Walking speed when the player sends a snowman somewhere (dragging moves it at once). */
+      /** Walking speed when the player sends a snowman somewhere. */
       movementSpeed: 150,
     } satisfies SnowmanStats,
   },
@@ -52,13 +55,19 @@ export const GAME_CONFIG = {
     } satisfies SnowmanStats,
   },
 
-  /** Spots a picked-up red snowman can be sent to: a grid over the red territory. */
-  moveSpots: {
-    columns: 7,
-    rows: 7,
-    /** A spot this close to a teammate (or where one is heading) is taken. */
-    clearance: 46,
-  },
+  /** Blue snowman kinds. Strengths are speed, range and toughness; every hit still takes one piece of clothing's worth. */
+  roles: {
+    soldier: { health: 1, attackPower: 1, range: 1, cooldown: 1, speed: 1 },
+    /** Fast, short range, throws often. */
+    runner: { health: 1, attackPower: 1, range: 0.75, cooldown: 0.85, speed: 1.75 },
+    /** Slow and sturdy behind an ice shield. */
+    guardian: { health: 1.5, attackPower: 1, range: 0.85, cooldown: 1.2, speed: 0.75 },
+    /** The boss: big, slow, throws hard from far away. */
+    giant: { health: 2.4, attackPower: 1.5, range: 1.15, cooldown: 1.5, speed: 0.75 },
+  } satisfies Record<Role, RoleTuning>,
+
+  /** A red snowman is not sent closer than this to where a teammate stands or is heading. */
+  moveClearance: 46,
 
   combat: {
     automatic: true,
@@ -93,6 +102,12 @@ export const GAME_CONFIG = {
     shieldMs: 1800,
     /** A red snowman this close to a blue one draws its fire away from the tree. */
     distractRange: 95,
+    /** At most this many blue snowmen attack the tree at once, each from its own spot. */
+    maxAttackers: 3,
+    /** Directions (radians, 0 = right) of the attack spots around the tree. The tree stands near the right edge. */
+    slotAngles: [Math.PI - 0.8, Math.PI, Math.PI + 0.8],
+    /** Blue snowmen waiting for a free spot stand this much further out. */
+    queueDistance: 75,
   },
 
   ai: {
@@ -116,6 +131,48 @@ export const GAME_CONFIG = {
     zoneDepth: 0.55,
     /** Attempts to find a non-overlapping spot before skipping this spawn. */
     placementAttempts: 12,
+    /** The landing spot is marked this long before a blue snowman arrives (ms). */
+    warningMs: 900,
+    /** When blue is at its cap, try again after this long instead of piling up arrivals (ms). */
+    retryMs: 600,
+    /** Gap between arrivals during a pressure surge (ms). */
+    surgeIntervalMs: 1100,
+    /** Arrivals in one surge. */
+    surgeSize: 3,
+    /** No arrivals for this long in a calm (ms). */
+    calmMs: 6000,
+  },
+
+  /** After a respawn, snowballs fly past a red snowman for this long (ms). */
+  respawnSafetyMs: 600,
+  /** At most this many snowballs in the air; more throws wait. */
+  maxSnowballs: 48,
+
+  /** Round events (see rounds.ts). */
+  events: {
+    /** How long a blizzard lasts (ms), and how much it slows everyone. */
+    blizzardMs: 5000,
+    blizzardSpeed: 0.8,
+    /** Round 10: with the time up and the boss still standing, red has this long to beat it (ms). */
+    overtimeMs: 15_000,
+  },
+
+  /** A mystery gift on the red side, picked up when a red snowman walks onto it. */
+  gift: {
+    radius: 34,
+    /** It melts away if nobody picks it up (ms). */
+    lifetimeMs: 12_000,
+    kinds: ['speed', 'slow', 'shield'] satisfies GiftKind[],
+    effectMs: 4000,
+    /** Red walking speed multiplier while the speed gift lasts. */
+    redSpeed: 1.6,
+    /** Blue walking speed multiplier while the slow gift lasts. */
+    blueSlow: 0.5,
+  },
+
+  rewards: {
+    /** Frost Power: red throws this many times as often. */
+    frostPower: 1.15,
   },
 
 } as const;

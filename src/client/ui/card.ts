@@ -1,5 +1,5 @@
 import type * as Phaser from 'phaser';
-import { COLORS } from '../game/theme';
+import { COLORS } from '../theme';
 
 /** Draws a snowy white card centered on (x, y). */
 export const drawCard = (g: Phaser.GameObjects.Graphics, x: number, y: number, w: number, h: number): void => {

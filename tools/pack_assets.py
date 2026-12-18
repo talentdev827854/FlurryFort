@@ -1,4 +1,4 @@
-"""Turn the art in flurryfort-christmas-final/ into the files the game loads from public/assets/.
+"""Turn the art in art-source/ into the files the game loads from public/assets/.
 
 Run from the project root after changing the art (needs Pillow: pip install pillow):
 
@@ -6,7 +6,7 @@ Run from the project root after changing the art (needs Pillow: pip install pill
 
 It writes public/assets/ and deletes anything else in there. If `npm run dev` is
 running, save any source file afterwards so it picks up the new art. For each team it writes one 1024 x 1024
-sheet of 4 x 4 cells (frame numbers match FRAMES in src/client/game/theme.ts):
+sheet of 4 x 4 cells (frame numbers match FRAMES in src/client/theme.ts):
 
     0-3   standing: full outfit, hat off, hat and scarf off, mittens off
     4     fallen over
@@ -28,7 +28,9 @@ from pathlib import Path
 from PIL import Image, ImageDraw
 
 ROOT = Path(__file__).resolve().parent.parent
-SRC = ROOT / "flurryfort-christmas-final" / "public" / "assets"
+SRC = ROOT / "art-source" / "christmas-final" / "public" / "assets"
+# Reward icons and enemy portraits from the upgrade kit (docs/upgrade-kit/ASSETS.md).
+KIT = ROOT / "art-source" / "upgrade-kit"
 OUT = ROOT / "public" / "assets"
 
 CELL = 256
@@ -301,6 +303,12 @@ def main():
     for name in ("how_to_play", "menu", "play", "restart", "resume"):
         save(load(f"ui/buttons/{name}.png"), f"ui/button_{name}.png")
     fit("logo/flurryfort_logo.png", "ui/logo.png", 1024, 512)
+
+    # Upgrade kit: reward and event icons, and portraits of the blue snowman types.
+    for name in ("crystal", "crystal_shield", "frost_power", "gift", "snowstorm", "victory_star", "warm_winter"):
+        fit(KIT / "icons" / f"{name}.png", f"upgrade/icons/{name}.png", 128)
+    for name in ("blue_runner", "blue_guardian", "blue_giant"):
+        fit(KIT / "enemies" / f"{name}.png", f"upgrade/enemies/{name}.png", 256)
 
     for path in sorted((SRC / "backgrounds").glob("bg_*.png")):
         img = Image.open(path).convert("RGB")

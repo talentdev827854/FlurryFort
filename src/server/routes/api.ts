@@ -1,6 +1,6 @@
 import { Hono } from 'hono';
 import { reddit } from '@devvit/web/server';
-import type { ErrorResponse, InitResponse, ResultResponse } from '../../shared/api';
+import type { ErrorResponse, InitResponse, LeaderboardResponse, ResultResponse } from '../../shared/api';
 import { getLeaderboard, getRecord, parseResult, saveResult } from '../core/playerService';
 
 export const api = new Hono();
@@ -16,6 +16,15 @@ api.get('/init', async (c) => {
   } catch (error) {
     console.error('API /init failed:', error);
     return c.json<ErrorResponse>({ status: 'error', message: 'Could not load player record' }, 500);
+  }
+});
+
+api.get('/leaderboard', async (c) => {
+  try {
+    return c.json<LeaderboardResponse>({ type: 'leaderboard', leaderboard: await getLeaderboard() });
+  } catch (error) {
+    console.error('API /leaderboard failed:', error);
+    return c.json<ErrorResponse>({ status: 'error', message: 'Could not load leaderboard' }, 500);
   }
 });
 

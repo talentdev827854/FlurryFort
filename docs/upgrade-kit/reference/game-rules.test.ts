@@ -1,0 +1,16 @@
+import test from 'node:test';
+import assert from 'node:assert/strict';
+import {RULES, ROUNDS, outfit, textureKey, hitUnit, clampDestination,separation,maySpawn,hitTree,outcome,rewardEffects,seededRandom,utcDay,score} from './game-rules.ts';
+import type {Unit} from './game-rules.ts';
+const u:Unit={id:'red-1',team:'red',role:'soldier',hp:4,x:320,y:100,alive:true};
+test('round schedule',()=>{assert.equal(ROUNDS.length,10);assert.equal(ROUNDS.reduce((a,r)=>a+r.durationSec,0),540);assert.equal(ROUNDS.at(-1)?.cap,RULES.blueCap)});
+test('four hits remove accessories then knock out; later hits ignored',()=>{let v=u;for(const a of ['hat','scarf','gloves',null]){const result=hitUnit(v);assert.equal(result.accessory,a);v=result.unit;}assert.equal(v.hp,0);assert.equal(v.alive,false);assert.equal(hitUnit(v).knockedOut,false);});
+test('same damaged outfit across actions',()=>{assert.equal(outfit(2),'scarf_off');assert.equal(textureKey('red',2,'throw'),'red:scarf_off:throw');assert.equal(textureKey('blue',0,'walk'),'blue:fallen:fall')});
+test('red cannot cross center, blue may',()=>{const b={left:0,right:640,top:0,bottom:420,mid:320};assert.equal(clampDestination({x:10,y:-15},'red',b).x,331);assert.equal(clampDestination({x:10,y:-15},'blue',b).x,11);assert.equal(clampDestination({x:10,y:-15},'blue',b).y,11)});
+test('overlap separation produces opposite movement signs',()=>{const other={...u,id:'red-2'};assert.ok(separation(u,[u,other]).x<0);assert.ok(separation(other,[u,other]).x>0)});
+test('blue cap is round-specific',()=>{assert.equal(maySpawn(5,1),true);assert.equal(maySpawn(6,1),false);assert.equal(maySpawn(14,10),false)});
+test('tree cooldown and shield',()=>{let tree={hp:5,shield:1,lastHitMs:-Infinity};tree=hitTree(tree,100);assert.equal(tree.hp,5);assert.equal(tree.shield,0);tree=hitTree(tree,200);assert.equal(tree.hp,5);tree=hitTree(tree,1200);assert.equal(tree.hp,4)});
+test('round 9 fail at zero HP and final clear',()=>{assert.equal(outcome(0,0,9),'defeat');assert.equal(outcome(1,0,9),'round_clear');assert.equal(outcome(1,0,10,true),'playing');assert.equal(outcome(1,0,10,false),'campaign_clear')});
+test('one-round reward effects',()=>{assert.ok(rewardEffects('frost_power').attackIntervalMultiplier<1);assert.equal(rewardEffects('crystal_shield').nextTreeShield,1);assert.equal(rewardEffects('warm_winter').restoreDefenders,true)});
+test('same daily seed yields same sequence',()=>{const a=seededRandom('2026-12-18:v1'),b=seededRandom('2026-12-18:v1');for(let i=0;i<10;i++)assert.equal(a(),b());assert.equal(utcDay(new Date('2026-12-18T01:12:00Z')),'2026-12-18')});
+test('score cap and range',()=>{assert.equal(score(10,29,1),10315);assert.equal(score(-1,-10,-2),0)});

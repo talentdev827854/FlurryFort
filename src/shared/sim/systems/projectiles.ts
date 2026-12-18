@@ -6,10 +6,19 @@ import { applyDamage } from './combat.ts';
 const { snowmanRadius, snowballRadius, field, combat, tree } = GAME_CONFIG;
 const hitDistance = snowmanRadius + snowballRadius;
 
-/** Take one integrity point, unless the tree is still shielded from the last hit. */
+/**
+ * Take one integrity point, unless the tree is still recovering from the last
+ * hit. A Crystal Shield takes the hit instead.
+ */
 const hitTree = (state: GameState, x: number, y: number, events: BattleEvent[]): void => {
   if (state.treeShieldLeft > 0 || state.treeIntegrity <= 0) {
     events.push({ type: 'miss', x, y });
+    return;
+  }
+  if (state.treeShields > 0) {
+    state.treeShields -= 1;
+    state.treeShieldLeft = tree.shieldMs;
+    events.push({ type: 'shieldBlock', x, y, shieldsLeft: state.treeShields });
     return;
   }
   state.treeIntegrity -= 1;
@@ -42,6 +51,7 @@ export const updateSnowballs = (state: GameState, dtMs: number, events: BattleEv
       const victims = [...state.redSnowmen, ...state.blueSnowmen].filter(
         (s) =>
           s.status === 'alive' &&
+          s.invulnerableLeft <= 0 &&
           s.id !== ball.ownerId &&
           (combat.friendlyFire || s.team !== ball.team)
       );

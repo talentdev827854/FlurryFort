@@ -1,10 +1,10 @@
 import type * as Phaser from 'phaser';
-import { timeLeft } from '../../shared/sim/battle';
+import { overtimeLeft, timeLeft } from '../../shared/sim/battle';
 import { GAME_CONFIG } from '../../shared/sim/config';
 import { ROUND_COUNT } from '../../shared/sim/rounds';
 import type { GameState } from '../../shared/sim/types';
 import { isMuted, setMuted } from '../audio/sfx';
-import { COLORS, textStyle, TEXTURES } from '../game/theme';
+import { COLORS, iconKey, REWARD_INFO, textStyle, TEXTURES } from '../theme';
 import { drawPlate } from './card';
 
 export const HUD_HEIGHT = 62;
@@ -30,6 +30,10 @@ export class GameHUD {
   private readonly pause: Phaser.GameObjects.Image;
   private readonly sound: Phaser.GameObjects.Image;
   private readonly muteLine: Phaser.GameObjects.Graphics;
+  /** Shown while a Crystal Shield protects the tree. */
+  private readonly shieldIcon: Phaser.GameObjects.Image;
+  /** The reward helping this round (Frost Power, or Warm Winter until it is used). */
+  private readonly rewardIcon: Phaser.GameObjects.Image;
   private timer = { x: 0, w: 0 };
   private shown = { defeated: 0, seconds: -1, integrity: -1, progress: -1 };
   private pipScale = 1;
@@ -55,11 +59,15 @@ export class GameHUD {
       this.muteLine.setVisible(isMuted());
     });
     this.muteLine = scene.add.graphics().setVisible(isMuted());
+    this.shieldIcon = scene.add.image(0, 0, iconKey('crystal_shield')).setVisible(false);
+    this.rewardIcon = scene.add.image(0, 0, iconKey('frost_power')).setVisible(false);
     // Created back to front; the shared depth keeps that order above the field.
     for (const o of [this.plates, this.progress, this.flake, this.defeatedLabel, this.defeated, this.time, this.roundLabel]) {
       o.setDepth(10);
     }
-    for (const o of [this.treeLabel, ...this.pips, this.pause, this.sound, this.muteLine]) o.setDepth(10);
+    for (const o of [this.treeLabel, ...this.pips, this.pause, this.sound, this.muteLine, this.shieldIcon, this.rewardIcon]) {
+      o.setDepth(10);
+    }
   }
 
   private iconButton(texture: string, onClick: () => void): Phaser.GameObjects.Image {
@@ -115,6 +123,9 @@ export class GameHUD {
       p.setDisplaySize(pip - 2, pip - 2).setPosition(x, PLATE_Y + 31);
     });
     this.pipScale = this.pips[0]?.scale ?? 1;
+    const badge = compact ? 22 : 28;
+    this.shieldIcon.setDisplaySize(badge, badge).setPosition(treeX + 2, PLATE_Y + PLATE_H - 4);
+    this.rewardIcon.setDisplaySize(badge, badge).setPosition(pad + leftW - 2, PLATE_Y + PLATE_H - 4);
 
     // Centered on the screen, unless the side plates are in the way.
     const timeW = compact ? 76 : 112;
@@ -139,13 +150,19 @@ export class GameHUD {
       this.scene.tweens.add({ targets: this.defeated, scale: 1, duration: 200, ease: 'Quad.easeOut' });
     }
 
-    const seconds = Math.ceil(timeLeft(state) / 1000);
+    // In the final round's overtime the clock counts down the time left to beat the giant.
+    const overtime = state.overtime;
+    const seconds = Math.ceil((overtime ? overtimeLeft(state) : timeLeft(state)) / 1000);
     if (seconds !== this.shown.seconds) {
       this.shown.seconds = seconds;
-      this.time.setText(formatTime(seconds)).setColor(seconds <= HURRY_SECONDS ? '#ff9aa5' : '#ffffff');
+      this.time.setText(formatTime(seconds)).setColor(overtime || seconds <= HURRY_SECONDS ? '#ff9aa5' : '#ffffff');
+      if (overtime) this.roundLabel.setText(this.compact ? 'GIANT!' : 'BEAT THE GIANT!');
     }
 
-    const left = Math.round((timeLeft(state) / state.round.durationMs) * this.timer.w);
+    const left = Math.round(
+      (overtime ? overtimeLeft(state) / GAME_CONFIG.events.overtimeMs : timeLeft(state) / state.round.durationMs) *
+        this.timer.w
+    );
     if (left !== this.shown.progress) {
       this.shown.progress = left;
       const { x, w } = this.timer;
@@ -164,6 +181,11 @@ export class GameHUD {
         this.scene.tweens.add({ targets: pip, scale: this.pipScale, duration: 350, ease: 'Back.easeOut' });
       }
     }
+
+    this.shieldIcon.setVisible(state.treeShields > 0);
+    const reward = state.reward === 'frost_power' || (state.reward === 'warm_winter' && state.warmWinter === 'armed');
+    if (reward && state.reward && !this.rewardIcon.visible) this.rewardIcon.setTexture(iconKey(REWARD_INFO[state.reward].icon));
+    this.rewardIcon.setVisible(reward);
   }
 
   setPaused(paused: boolean): void {

@@ -1,8 +1,8 @@
 import * as Phaser from 'phaser';
 import { AUTO, Game } from 'phaser';
-import { BattleScene } from './game/scenes/BattleScene';
-import { BootScene } from './game/scenes/BootScene';
-import { MenuScene } from './game/scenes/MenuScene';
+import { BattleScene } from './scenes/BattleScene';
+import { BootScene } from './scenes/BootScene';
+import { MenuScene } from './scenes/MenuScene';
 
 const config: Phaser.Types.Core.GameConfig = {
   type: AUTO,

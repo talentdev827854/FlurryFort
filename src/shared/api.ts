@@ -40,6 +40,11 @@ export type ResultResponse = {
   leaderboard: LeaderboardEntry[];
 };
 
+export type LeaderboardResponse = {
+  type: 'leaderboard';
+  leaderboard: LeaderboardEntry[];
+};
+
 export type ErrorResponse = {
   status: 'error';
   message: string;

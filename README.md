@@ -2,15 +2,15 @@
 
 A Christmas snowball-fight game for Reddit, built with Phaser and Devvit.
 
-Drag your red snowmen into position. They throw snowballs on their own. Blue snowmen march on your Christmas Tree and keep getting reinforcements. Keep the tree standing until the timer runs out to win a crystal for it. Clear all 10 rounds to light up the whole tree.
+Tap a red snowman, then tap where it should go. They throw snowballs on their own. Blue snowmen march on your Christmas Tree and keep getting reinforcements. Keep the tree standing until the timer runs out to win a crystal for it. Clear all 10 rounds to light up the whole tree.
 
 ## Rules
 
-- **Red (you):** 4 snowmen. Tap one to pick it up: the free spots it can go to light up (not on the tree, a teammate, or where a teammate is heading). Tap a spot and it walks there in a straight line; tap it again, or the blue side, to put it down. You can also drag a snowman to move it at once (two fingers can drag two). They can't cross the center line.
+- **Red (you):** 4 snowmen. Tap one to pick it up: the free spots it can go to light up (not on the tree, a teammate, or where a teammate is heading). Tap a spot and it walks there in a straight line; tap it again, or the blue side, to put it down. They can't cross the center line.
 - **Rounds:** 10, played in order, each with its own painted scenery. Each round is longer and busier than the last: from 45 s against 3 weaker snowmen to 100 s against up to 14 tougher ones.
 - **Crystals:** clearing a round for the first time hangs a crystal on the tree and unlocks the next round. Cleared rounds can be replayed from the menu.
 - **Blue (computer):** starts with 3 to 5 snowmen and gets random reinforcements. Blue walks to the tree, fights red snowmen it meets, and throws at the tree once it is inside the dashed ring. A red snowman standing close draws its fire.
-- **Combat:** fully automatic. Each snowman throws at the nearest enemy in range (ties go to the weakest). Snowballs fly straight, so a dragged snowman can dodge them, or block one thrown at the tree.
+- **Combat:** fully automatic. Each snowman throws at the nearest enemy in range (ties go to the weakest). Snowballs fly straight, so a snowman standing in their path blocks them, which can save the tree.
 - **Health:** there are no health bars. The hat comes off at 75% health, the scarf at 50% and the mittens at 25%. At zero the snowman falls over.
 - **Respawn:** knocked-out snowmen return fully dressed after 3 s on their own side.
 - **Christmas Tree:** 5 hearts. Each hit takes one, then the tree is shielded for a moment.
@@ -45,7 +45,7 @@ src/
 ├── client/
 │   ├── game.ts                Phaser entry point
 │   ├── splash.*               Feed preview card
-│   ├── game/                  Scenes, battlefield, scenery, snowman and tree views, drag input
+│   ├── game/                  Scenes, battlefield, scenery, snowman and tree views, tap-to-move controls
 │   ├── ui/                    HUD, callouts, pause menu, results, buttons
 │   └── audio/sfx.ts           Synthesized sound effects
 └── server/

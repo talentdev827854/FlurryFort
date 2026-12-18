@@ -1,6 +1,6 @@
 import type * as Phaser from 'phaser';
-import type { Battlefield } from '../game/battlefield/Battlefield';
-import { COLORS, textStyle } from '../game/theme';
+import type { Battlefield } from '../battle/Battlefield';
+import { COLORS, textStyle } from '../theme';
 
 /** Shortest time between two callouts with the same words (ms), so the screen stays readable. */
 const REPEAT_MS: Record<string, number> = { 'PLOP!': 2200, 'BONK!': 900, 'Brrr!': 1600, 'WAVE INCOMING!': 9000 };

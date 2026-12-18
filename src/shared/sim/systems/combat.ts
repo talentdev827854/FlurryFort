@@ -1,5 +1,5 @@
 import { GAME_CONFIG } from '../config.ts';
-import { enemiesOf, nextId, TREE_ID } from '../entities.ts';
+import { enemiesOf, nextId, outfitStage, TREE_ID } from '../entities.ts';
 import { distance } from '../territory.ts';
 import type { BattleEvent, GameState, Snowman, Vec2 } from '../types.ts';
 
@@ -24,6 +24,8 @@ export const selectTarget = (state: GameState, s: Snowman): Snowman | null => {
 
 /** Throw a snowball from the snowman's edge, so the ball does not start inside it. */
 const throwAt = (state: GameState, s: Snowman, target: Vec2, atTree: boolean, events: BattleEvent[]): void => {
+  // Too many snowballs in the air: wait a moment.
+  if (state.snowballs.length >= GAME_CONFIG.maxSnowballs) return;
   const d = Math.max(distance(s, target), 0.001);
   const dirX = (target.x - s.x) / d;
   const dirY = (target.y - s.y) / d;
@@ -77,12 +79,21 @@ export const applyDamage = (
   target.cooldownLeft = Math.max(target.cooldownLeft, combat.hitRecoveryMs);
   target.health = Math.max(0, target.health - damage);
   events.push({ type: 'hit', targetId: target.id, team: target.team, x: target.x, y: target.y, damage });
-  if (target.health > 0) return;
+  if (target.health > 0) {
+    // Warm Winter: the first red snowman down to its last piece of clothing gets dressed again, once.
+    if (target.team === 'red' && state.warmWinter === 'armed' && outfitStage(target) === 3) {
+      state.warmWinter = 'used';
+      target.health = target.maxHealth;
+      target.hitCount = 0;
+      events.push({ type: 'warmWinter', snowmanId: target.id, x: target.x, y: target.y });
+    }
+    return;
+  }
 
   if (target.targetId === TREE_ID) events.push({ type: 'save', x: target.x, y: target.y });
   target.status = 'defeated';
   target.targetId = null;
-  target.dragging = false;
+  target.treeSlot = null;
   target.goal = null;
   target.respawnLeft = respawn.delay;
   if (target.team === 'blue') state.knockouts += 1;

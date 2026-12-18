@@ -1,0 +1,19 @@
+✔ round schedule (1.309464ms)
+✔ four hits remove accessories then knock out; later hits ignored (0.234815ms)
+✔ same damaged outfit across actions (0.135035ms)
+✔ red cannot cross center, blue may (0.203495ms)
+✔ overlap separation produces opposite movement signs (0.26946ms)
+✔ blue cap is round-specific (0.134822ms)
+✔ tree cooldown and shield (0.167563ms)
+✔ round 9 fail at zero HP and final clear (0.12495ms)
+✔ one-round reward effects (0.222376ms)
+✔ same daily seed yields same sequence (0.993224ms)
+✔ score cap and range (0.19399ms)
+ℹ tests 11
+ℹ suites 0
+ℹ pass 11
+ℹ fail 0
+ℹ cancelled 0
+ℹ skipped 0
+ℹ todo 0
+ℹ duration_ms 255.712394

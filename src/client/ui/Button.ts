@@ -1,5 +1,5 @@
 import type * as Phaser from 'phaser';
-import { textStyle, type ButtonArt } from '../game/theme';
+import { textStyle, type ButtonArt } from '../theme';
 
 export type ButtonOptions = {
   art: ButtonArt;
