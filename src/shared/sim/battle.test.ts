@@ -1,8 +1,9 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
-import { createBattle, dragRed, releaseRed, startBattle, stepBattle } from './battle.ts';
+import { createBattle, dragRed, orderRed, redMoveSpots, releaseRed, startBattle, stepBattle, stepSetup } from './battle.ts';
 import { GAME_CONFIG } from './config.ts';
 import { createSnowman, outfitStage, TREE_ID } from './entities.ts';
+import { isUnlocked, nextRound, ROUND_COUNT, ROUNDS, roundRules } from './rounds.ts';
 import { applyDamage, selectTarget, updateCombat } from './systems/combat.ts';
 import { planBlueAI } from './systems/ai.ts';
 import { updateBlueMovement } from './systems/movement.ts';
@@ -35,10 +36,11 @@ const place = (state: GameState, team: 'red' | 'blue', x: number, y: number): Sn
   return s;
 };
 
-test('game initialization: four red and four blue snowmen in their own halves', () => {
-  const state = createBattle(42);
+test('game initialization: four red snowmen and the blue snowmen of the round, in their own halves', () => {
+  const state = createBattle(42, 4);
+  assert.equal(state.round.number, 4);
   assert.equal(state.redSnowmen.length, 4);
-  assert.equal(state.blueSnowmen.length, 4);
+  assert.equal(state.blueSnowmen.length, roundRules(4).initialBlue);
   assert.ok(state.redSnowmen.every((s) => s.x > centerX && s.status === 'alive'));
   assert.ok(state.blueSnowmen.every((s) => s.x < centerX && s.status === 'alive'));
   assert.equal(state.gameStatus, 'waiting');
@@ -226,7 +228,7 @@ test('blue AI spreads out around a shared target', () => {
 });
 
 test('blue spawning: only blue reinforcements appear, inside the blue spawn zone', () => {
-  const state = createBattle(7);
+  const state = createBattle(7, ROUND_COUNT);
   startBattle(state);
   for (const r of state.redSnowmen) r.stats.attackRange = 0;
   for (const b of state.blueSnowmen) b.stats.attackRange = 0;
@@ -241,7 +243,7 @@ test('blue spawning: only blue reinforcements appear, inside the blue spawn zone
   assert.ok(spawned.length >= 2, `expected reinforcements, got ${spawned.length}`);
   assert.equal(state.redSnowmen.length, 4, 'red never gets reinforcements');
   assert.ok(spawned.every((p) => isInsideRect(p, BLUE_SPAWN_ZONE)));
-  assert.ok(state.blueSnowmen.length <= GAME_CONFIG.spawn.endMaxPopulation);
+  assert.ok(state.blueSnowmen.length <= state.round.populationEnd);
   assert.ok(state.blueSnowmen.filter((s) => !initialIds.has(s.id)).length === spawned.length);
 });
 
@@ -316,7 +318,7 @@ test('match end: the tree standing at the end wins, a shattered tree loses', () 
   r.respawnLeft = 3000;
   stepBattle(win, 1000);
   assert.equal(win.gameStatus, 'playing', 'losing every red snowman does not end the match');
-  win.elapsedTime = GAME_CONFIG.match.duration - 10;
+  win.elapsedTime = win.round.durationMs - 10;
   const events = stepBattle(win, 50);
   assert.equal(win.gameStatus, 'victory');
   assert.ok(events.some((e) => e.type === 'end' && e.status === 'victory'));
@@ -336,6 +338,86 @@ test('restart: a new battle does not share state with the old one', () => {
   assert.equal(b.elapsedTime, 0);
   assert.equal(b.knockouts, 0);
   assert.equal(b.snowballs.length, 0);
-  assert.equal(b.blueSnowmen.length, 4);
+  assert.equal(b.blueSnowmen.length, roundRules(1).initialBlue);
   assert.notEqual(a.redSnowmen[0], b.redSnowmen[0]);
+});
+
+test('rounds: ten rounds that never get easier', () => {
+  assert.equal(ROUND_COUNT, 10);
+  ROUNDS.forEach((r, i) => {
+    assert.equal(r.number, i + 1);
+    assert.ok(r.spawnEnd.max <= r.spawnStart.min, `round ${r.number} speeds up`);
+    assert.ok(r.populationEnd >= r.populationStart);
+    const prev = ROUNDS[i - 1];
+    if (!prev) return;
+    assert.ok(r.durationMs >= prev.durationMs, `round ${r.number} is not shorter`);
+    assert.ok(r.populationEnd >= prev.populationEnd, `round ${r.number} is not less crowded`);
+    assert.ok(r.blueScaleEnd >= prev.blueScaleEnd, `round ${r.number} has no weaker snowmen`);
+  });
+});
+
+test('rounds: each round sets the length of the match and how tough blue is', () => {
+  const easy = createBattle(1, 1);
+  const hard = createBattle(1, 10);
+  assert.ok(first(easy.blueSnowmen).maxHealth < first(hard.blueSnowmen).maxHealth);
+  startBattle(easy);
+  easy.elapsedTime = roundRules(1).durationMs - 10;
+  stepBattle(easy, 50);
+  assert.equal(easy.gameStatus, 'victory');
+  assert.equal(roundRules(0).number, 1, 'out-of-range rounds are clamped');
+  assert.equal(roundRules(99).number, ROUND_COUNT);
+});
+
+test('rounds: crystals unlock the next round, in order', () => {
+  assert.equal(nextRound(0), 1);
+  assert.equal(nextRound(3), 4);
+  assert.equal(nextRound(ROUND_COUNT), ROUND_COUNT, 'a finished tree replays the last round');
+  assert.ok(isUnlocked(4, 3));
+  assert.ok(!isUnlocked(5, 3));
+  assert.ok(isUnlocked(1, 0));
+});
+
+test('sent red snowmen walk there in a straight line and stop, even before the match starts', () => {
+  const state = createBattle(1);
+  const red = first(state.redSnowmen);
+  const start = { x: red.x, y: red.y };
+  const goal = orderRed(state, red.id, { x: 600, y: 120 });
+  assert.ok(goal);
+  stepSetup(state, 100);
+  assert.ok(red.x !== start.x || red.y !== start.y, 'walks during the countdown');
+  const before = distance(red, goal);
+  // Each step is along the straight line to the goal: no sideways wander.
+  const along = (red.y - start.y) * (goal.x - start.x) - (red.x - start.x) * (goal.y - start.y);
+  assert.ok(Math.abs(along) / distance(start, goal) < 0.01);
+  startBattle(state);
+  for (let i = 0; i < 300 && red.goal; i++) stepBattle(state, 16);
+  assert.equal(red.goal, null, 'arrives');
+  assert.ok(distance(red, goal) < before);
+  assert.ok(distance(red, goal) < GAME_CONFIG.snowmanRadius * 2 + 3);
+});
+
+test('sent red snowmen stay on their side and off the tree', () => {
+  const state = createBattle(1);
+  const red = first(state.redSnowmen);
+  const across = orderRed(state, red.id, { x: 100, y: 270 });
+  assert.ok(across && isInsideRect(across, RED_TERRITORY));
+  const onTree = orderRed(state, red.id, { x: tree.x, y: tree.y });
+  assert.ok(onTree && distance(onTree, tree) >= tree.radius + GAME_CONFIG.snowmanRadius - 0.01);
+  dragRed(state, red.id, { x: 700, y: 300 });
+  assert.equal(red.goal, null, 'dragging cancels a walk');
+});
+
+test('move spots: inside red territory, never on the tree or a teammate or where one is heading', () => {
+  const state = createBattle(1);
+  const [a, b] = state.redSnowmen;
+  assert.ok(a && b);
+  orderRed(state, b.id, { x: 600, y: 120 });
+  const spots = redMoveSpots(state, a.id);
+  assert.ok(spots.length > 20);
+  const clear = GAME_CONFIG.moveSpots.clearance;
+  for (const p of spots) {
+    assert.ok(isInsideRect(p, RED_TERRITORY));
+    assert.ok(distance(p, tree) >= tree.radius + GAME_CONFIG.snowmanRadius);
+    for (const r of state.redSnowmen) if (r !== a) assert.ok(distance(p, r.goal ?? r) >= clear);
+  }
 });

@@ -1,5 +1,7 @@
 import { Scene } from 'phaser';
-import { BACKGROUNDS, BUTTONS, FRAME_SIZE, ICONS, PROPS, TEXTURES, textStyle, TREE_FRAME_SIZE } from '../theme';
+import { nextRound } from '../../../shared/sim/rounds';
+import { getCrystals, getSelectedRound } from '../../progress';
+import { backgroundFor, BUTTONS, FRAME_SIZE, ICONS, PROPS, TEXTURES, textStyle, TREE_FRAME_SIZE } from '../theme';
 
 /** Loads the art, then opens the menu. Battles load their own scenery. */
 export class BootScene extends Scene {
@@ -36,10 +38,23 @@ export class BootScene extends Scene {
     for (const name of PROPS) this.load.image(`prop-${name}`, `/assets/props/${name}.png`);
     for (const name of ICONS) this.load.image(`ui-${name}`, `/assets/ui/${name}.png`);
     for (const name of BUTTONS) this.load.image(`ui-button-${name}`, `/assets/ui/button_${name}.png`);
-    this.load.image(BACKGROUNDS[0].file, `/assets/backgrounds/${BACKGROUNDS[0].file}.jpg`);
+    // The menu shows the scenery of the round it offers.
+    const { file } = backgroundFor(getSelectedRound(this.registry) ?? nextRound(getCrystals(this.registry)));
+    this.load.image(file, `/assets/backgrounds/${file}.jpg`);
   }
 
   create(): void {
+    this.drawHeart();
     this.scene.start('Menu');
+  }
+
+  /** The heart that shows the tree's health in the HUD. */
+  private drawHeart(): void {
+    const g = this.add.graphics();
+    g.fillStyle(0x7a1626).fillCircle(21, 24, 15).fillCircle(43, 24, 15).fillTriangle(6, 30, 58, 30, 32, 60);
+    g.fillStyle(0xe8394d).fillCircle(21, 24, 12).fillCircle(43, 24, 12).fillTriangle(9.5, 29, 54.5, 29, 32, 55);
+    g.fillStyle(0xffffff, 0.65).fillEllipse(19, 20, 10, 6);
+    g.generateTexture(TEXTURES.heart, 64, 64);
+    g.destroy();
   }
 }

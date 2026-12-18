@@ -1,3 +1,5 @@
+import type { RoundRules } from './rounds.ts';
+
 export type Team = 'red' | 'blue';
 
 export type SnowmanStatus = 'alive' | 'defeated' | 'respawning';
@@ -80,6 +82,8 @@ export type BattleEvent =
   | { type: 'end'; status: 'victory' | 'defeat' };
 
 export type GameState = {
+  /** The round being played: its length and how hard blue pushes. */
+  round: RoundRules;
   redSnowmen: Snowman[];
   blueSnowmen: Snowman[];
   snowballs: Snowball[];
@@ -92,7 +96,7 @@ export type GameState = {
   gameStatus: GameStatus;
   /** Blue snowmen knocked out by the red team. */
   knockouts: number;
-  /** What is left of the Crystal Tree. */
+  /** What is left of the Christmas Tree. */
   treeIntegrity: number;
   /** Ms until the tree can be hurt again. */
   treeShieldLeft: number;

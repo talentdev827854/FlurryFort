@@ -8,5 +8,5 @@ startButton?.addEventListener('click', (e) => {
 });
 
 if (description && context?.username) {
-  description.textContent = `u/${context.username}, the blue snowmen are coming. Protect the Crystal Tree!`;
+  description.textContent = `u/${context.username}, survive 10 rounds to light up the Christmas Tree!`;
 }

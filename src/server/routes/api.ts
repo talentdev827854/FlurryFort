@@ -39,14 +39,16 @@ api.post('/result', async (c) => {
         type: 'result',
         record: null,
         newBest: false,
+        earned: false,
         leaderboard: await getLeaderboard(),
       });
     }
-    const { record, newBest } = await saveResult(username, result);
+    const { record, newBest, earned } = await saveResult(username, result);
     return c.json<ResultResponse>({
       type: 'result',
       record,
       newBest,
+      earned,
       leaderboard: await getLeaderboard(),
     });
   } catch (error) {

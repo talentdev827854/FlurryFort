@@ -4,29 +4,26 @@ import { randomBetween } from '../rng.ts';
 import { BLUE_SPAWN_ZONE, findFreeSpot } from '../territory.ts';
 import type { BattleEvent, GameState, SnowmanStats } from '../types.ts';
 
-const { spawn, match, difficulty } = GAME_CONFIG;
+const { spawn } = GAME_CONFIG;
 
 const lerp = (a: number, b: number, t: number) => a + (b - a) * t;
 
 /** 0 at the start of the match, 1 at the end. */
 export const matchProgress = (state: GameState): number =>
-  Math.min(1, Math.max(0, state.elapsedTime / match.duration));
+  Math.min(1, Math.max(0, state.elapsedTime / state.round.durationMs));
 
 export const maxBluePopulation = (state: GameState): number =>
-  Math.round(lerp(spawn.startMaxPopulation, spawn.endMaxPopulation, matchProgress(state)));
+  Math.round(lerp(state.round.populationStart, state.round.populationEnd, matchProgress(state)));
 
 export const nextSpawnDelay = (state: GameState): number => {
   const t = matchProgress(state);
-  return randomBetween(
-    state,
-    lerp(spawn.startInterval.min, spawn.endInterval.min, t),
-    lerp(spawn.startInterval.max, spawn.endInterval.max, t)
-  );
+  const { spawnStart, spawnEnd } = state.round;
+  return randomBetween(state, lerp(spawnStart.min, spawnEnd.min, t), lerp(spawnStart.max, spawnEnd.max, t));
 };
 
-/** Stats for a reinforcement spawned now. Later reinforcements are tougher. */
+/** Stats for a blue snowman that arrives now. Later arrivals are tougher. */
 export const reinforcementStats = (state: GameState): SnowmanStats => {
-  const scale = lerp(1, difficulty.blueStatScaleAtEnd, matchProgress(state));
+  const scale = lerp(state.round.blueScaleStart, state.round.blueScaleEnd, matchProgress(state));
   const base = teamStats('blue');
   return {
     ...base,

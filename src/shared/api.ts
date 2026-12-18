@@ -1,4 +1,6 @@
 export type PlayerRecord = {
+  /** Rounds cleared, which is also the number of crystals on the player's Christmas Tree (0-10). */
+  crystals: number;
   games: number;
   wins: number;
   /** Most blue snowmen knocked out in a single battle. */
@@ -10,7 +12,7 @@ export type PlayerRecord = {
 export type LeaderboardEntry = {
   rank: number;
   username: string;
-  knockouts: number;
+  crystals: number;
 };
 
 export type InitResponse = {
@@ -21,6 +23,8 @@ export type InitResponse = {
 };
 
 export type ResultRequest = {
+  /** The round played (1-10). */
+  round: number;
   won: boolean;
   knockouts: number;
   survivedMs: number;
@@ -31,6 +35,8 @@ export type ResultResponse = {
   /** Null when the player is not logged in (nothing is saved). */
   record: PlayerRecord | null;
   newBest: boolean;
+  /** This win cleared the next round and added a crystal to the tree. */
+  earned: boolean;
   leaderboard: LeaderboardEntry[];
 };
 

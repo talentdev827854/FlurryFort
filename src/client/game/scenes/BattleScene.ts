@@ -1,10 +1,12 @@
 import * as Phaser from 'phaser';
 import { Scene } from 'phaser';
-import { createBattle, isOver, pauseBattle, startBattle, stepBattle } from '../../../shared/sim/battle';
+import { createBattle, isOver, pauseBattle, startBattle, stepBattle, stepSetup } from '../../../shared/sim/battle';
 import { GAME_CONFIG } from '../../../shared/sim/config';
 import { findSnowman, outfitStage, TREE_ID } from '../../../shared/sim/entities';
+import { nextRound, ROUND_COUNT, roundRules } from '../../../shared/sim/rounds';
 import type { BattleEvent, GameState, Snowman } from '../../../shared/sim/types';
 import { submitResult } from '../../api';
+import { getCrystals, setCrystals, setSelectedRound } from '../../progress';
 import { sfx } from '../../audio/sfx';
 import { Callouts } from '../../ui/Callouts';
 import { GameHUD, HUD_HEIGHT } from '../../ui/GameHUD';
@@ -15,11 +17,13 @@ import { Scenery } from '../battlefield/Scenery';
 import { SnowmanView } from '../entities/SnowmanView';
 import { TreeView } from '../entities/TreeView';
 import { DragSystem } from '../systems/DragSystem';
-import { BACKGROUNDS, COLORS, FOOT_OFFSET, textStyle, TEXTURES, type BackgroundArt } from '../theme';
+import { backgroundFor, COLORS, FOOT_OFFSET, textStyle, TEXTURES, type BackgroundArt } from '../theme';
 
-const { tree, match } = GAME_CONFIG;
+const { tree } = GAME_CONFIG;
 
-/** Seconds of setup before blue starts moving. The player can already drag. */
+export type BattleData = { round?: number };
+
+/** Seconds of setup before blue starts moving. The player can already move snowmen. */
 const COUNTDOWN_SECONDS = 3;
 const SNOWBALL_SIZE = 16;
 const SNOWBALL_SHADOW_WIDTH = 13;
@@ -44,22 +48,30 @@ export class BattleScene extends Scene {
   private tree!: TreeView;
   private callouts!: Callouts;
   private pauseMenu!: PauseMenu;
-  /** Every battle has different scenery. */
-  private battleNumber = -1;
-  private background: BackgroundArt = BACKGROUNDS[0];
+  /** The round being played (1-10). Each round has its own scenery. */
+  private round = 1;
+  private background: BackgroundArt = backgroundFor(1);
   private banner!: Phaser.GameObjects.Text;
   private bannerSub!: Phaser.GameObjects.Text;
   private countdown = 0;
   private lastCount = 0;
   private results: ResultsScreen | null = null;
+  /** The tap-to-move hint shows once per match. */
+  private hinted = false;
+  /** Counts matches, so a late server answer is not shown on a newer match. */
+  private matchId = 0;
 
   constructor() {
     super('Battle');
   }
 
+  init(data: BattleData): void {
+    this.round = roundRules(data.round ?? nextRound(getCrystals(this.registry))).number;
+    setSelectedRound(this.registry, this.round);
+  }
+
   preload(): void {
-    this.battleNumber += 1;
-    this.background = BACKGROUNDS[this.battleNumber % BACKGROUNDS.length] ?? BACKGROUNDS[0];
+    this.background = backgroundFor(this.round);
     const { file } = this.background;
     if (!this.textures.exists(file)) this.load.image(file, `/assets/backgrounds/${file}.jpg`);
   }
@@ -69,26 +81,43 @@ export class BattleScene extends Scene {
     this.balls = new Map();
     this.ballPool = [];
     this.results = null;
+    this.matchId += 1;
     this.cameras.main.setBackgroundColor(0xcfe9f8);
 
-    this.state = createBattle();
+    this.state = createBattle(Date.now(), this.round);
     this.scenery = new Scenery(this, this.background);
     this.field = new Battlefield(this);
     this.ballShadows = this.add.container(0, 0);
     this.units = this.add.container(0, 0);
     this.field.addLayer(this.ballShadows);
     this.field.addLayer(this.units);
-    this.tree = new TreeView(this, this.units);
+    this.tree = new TreeView(this, this.units, getCrystals(this.registry));
 
     for (const s of [...this.state.redSnowmen, ...this.state.blueSnowmen]) this.addView(s);
 
-    this.drag = new DragSystem(this, this.field, () => this.state, (dragging) => this.field.showTerritory(dragging));
+    this.hinted = false;
+    this.drag = new DragSystem(
+      this,
+      this.field,
+      () => this.state,
+      {
+        onShowTerritory: (visible) => this.field.showTerritory(visible),
+        onSelect: () => {
+          sfx.pick();
+          if (this.hinted) return;
+          this.hinted = true;
+          this.callouts.announce('TAP A SPOT TO GO THERE');
+        },
+        onOrder: () => sfx.order(),
+      },
+      this.ballShadows
+    );
     this.hud = new GameHUD(this, () => this.togglePause());
 
     this.callouts = new Callouts(this, this.field);
     this.pauseMenu = new PauseMenu(this, {
       resume: () => this.resumeBattle(),
-      restart: () => this.scene.restart(),
+      restart: () => this.playRound(this.round),
       menu: () => this.scene.start('Menu'),
     });
     this.banner = this.add
@@ -101,7 +130,8 @@ export class BattleScene extends Scene {
       .setDepth(20);
     this.countdown = COUNTDOWN_SECONDS * 1000;
     this.lastCount = COUNTDOWN_SECONDS + 1;
-    this.setBanner('', 'Drag your red snowmen into position!\nProtect the Crystal Tree.');
+    const { number, name } = this.state.round;
+    this.setBanner('', `Round ${number} of ${ROUND_COUNT}: ${name}\nTap a snowman, then tap where it should go!`);
 
     this.layout();
     this.scale.on('resize', this.layout, this);
@@ -111,6 +141,10 @@ export class BattleScene extends Scene {
       this.game.events.off('hidden', this.onHidden, this);
       this.drag.destroy();
     });
+  }
+
+  private playRound(round: number): void {
+    this.scene.restart({ round });
   }
 
   /** Big center text and the hint under it. Empty strings hide them. */
@@ -138,7 +172,9 @@ export class BattleScene extends Scene {
     const midY = HUD_HEIGHT + (height - HUD_HEIGHT) / 2;
     const k = Math.min(1, width / 390, (height - HUD_HEIGHT) / 180);
     this.banner.setScale(k).setPosition(width / 2, midY - 30 * k);
-    this.bannerSub.setScale(k).setPosition(width / 2, midY + 34 * k);
+    // The hint shrinks to fit narrow screens.
+    const subK = Math.min(k, (width - 24) / Math.max(1, this.bannerSub.width));
+    this.bannerSub.setScale(subK).setPosition(width / 2, midY + 34 * k);
     this.pauseMenu.layout(width, height, HUD_HEIGHT);
     this.results?.layout(width, height);
   }
@@ -169,6 +205,7 @@ export class BattleScene extends Scene {
   override update(_time: number, delta: number): void {
     if (this.state.gameStatus === 'waiting') this.updateCountdown(delta);
 
+    stepSetup(this.state, delta);
     const events = stepBattle(this.state, delta);
     for (const e of events) this.handleEvent(e);
 
@@ -277,7 +314,9 @@ export class BattleScene extends Scene {
     const rot = this.field.rotation;
     for (const s of [...this.state.redSnowmen, ...this.state.blueSnowmen]) {
       const view = this.views.get(s.id) ?? this.addView(s);
-      const target = this.targetOf(s);
+      view.setSelected(s.id === this.drag.selected);
+      // A walking snowman looks where it is going; otherwise at what it throws at.
+      const target = s.team === 'red' && s.goal ? s.goal : this.targetOf(s);
       // Face the target on screen; without one, face the way the team is heading.
       const dx = target ? target.x - s.x : s.facing;
       const dy = target ? target.y - s.y : 0;
@@ -374,30 +413,53 @@ export class BattleScene extends Scene {
     if (won) sfx.victory();
     else sfx.defeat();
 
+    // Clearing the next round hangs a new crystal on the tree.
+    const { round, matchId } = this;
+    const before = getCrystals(this.registry);
+    const earned = won && before < ROUND_COUNT && round === nextRound(before);
+    const crystals = earned ? before + 1 : before;
+    if (earned) {
+      setCrystals(this.registry, crystals);
+      if (round < ROUND_COUNT) setSelectedRound(this.registry, round + 1);
+      this.time.delayedCall(500, () => {
+        this.tree.earnCrystal(round - 1, () => {
+          sfx.save();
+          this.callouts.pop('CRYSTAL!', tree.x, tree.y - 60, '#1f8fd1', 30);
+        });
+      });
+    }
+
     const summary: MatchSummary = {
+      round,
       won,
       knockouts: this.state.knockouts,
-      survivedMs: Math.min(this.state.elapsedTime, match.duration),
+      survivedMs: Math.min(this.state.elapsedTime, this.state.round.durationMs),
       treeIntegrity: this.state.treeIntegrity,
+      earned,
+      crystals,
     };
     this.setBanner(won ? 'Victory!' : 'Oh no!', '');
 
-    this.time.delayedCall(1300, () => {
+    this.time.delayedCall(earned ? 2500 : 1300, () => {
       if (!isOver(this.state)) return;
       this.setBanner('');
-      this.results = new ResultsScreen(
-        this,
-        summary,
-        () => this.scene.restart(),
-        () => this.scene.start('Menu')
-      );
+      this.results = new ResultsScreen(this, summary, {
+        next: () => this.playRound(won ? Math.min(ROUND_COUNT, round + 1) : round),
+        menu: () => this.scene.start('Menu'),
+      });
       this.layout();
-      void submitResult({ won, knockouts: summary.knockouts, survivedMs: summary.survivedMs }).then((res) => {
-        if (!this.results || !this.scene.isActive()) return;
+    });
+
+    void submitResult({ round, won, knockouts: summary.knockouts, survivedMs: summary.survivedMs }).then((res) => {
+      // The server keeps the crystals of logged-in players.
+      if (res?.record) setCrystals(this.registry, res.record.crystals);
+      const show = () => {
+        if (!this.results || !this.scene.isActive() || matchId !== this.matchId) return;
         this.results.setRecord(res?.record ?? null, res?.newBest ?? false);
         this.results.setLeaderboard(res ? res.leaderboard : null);
-        if (res) this.registry.remove('init');
-      });
+      };
+      if (this.results) show();
+      else this.time.delayedCall(earned ? 2600 : 1400, show);
     });
   }
 }

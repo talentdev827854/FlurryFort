@@ -9,7 +9,6 @@ import type { SnowmanStats } from './types.ts';
  */
 export const GAME_CONFIG = {
   initialRedCount: 4,
-  initialBlueCount: 4,
 
   field: {
     width: 960,
@@ -34,7 +33,8 @@ export const GAME_CONFIG = {
       attackRange: 240,
       attackCooldown: 1100,
       projectileSpeed: 440,
-      movementSpeed: 0,
+      /** Walking speed when the player sends a snowman somewhere (dragging moves it at once). */
+      movementSpeed: 150,
     } satisfies SnowmanStats,
   },
 
@@ -50,6 +50,14 @@ export const GAME_CONFIG = {
       projectileSpeed: 380,
       movementSpeed: 42,
     } satisfies SnowmanStats,
+  },
+
+  /** Spots a picked-up red snowman can be sent to: a grid over the red territory. */
+  moveSpots: {
+    columns: 7,
+    rows: 7,
+    /** A spot this close to a teammate (or where one is heading) is taken. */
+    clearance: 46,
   },
 
   combat: {
@@ -70,7 +78,7 @@ export const GAME_CONFIG = {
     fallenMs: 750,
   },
 
-  /** The Crystal Tree on the red side. Blue wins by taking all of its integrity. */
+  /** The Christmas Tree on the red side. Blue wins by taking all of its integrity. */
   tree: {
     x: 868,
     y: 300,
@@ -102,32 +110,14 @@ export const GAME_CONFIG = {
     crowdPenalty: 90,
   },
 
+  /** How often and how many blue snowmen arrive is set per round, in rounds.ts. */
   spawn: {
-    /** Reinforcement interval (ms) at the start of the match: random in [min, max]. */
-    startInterval: { min: 6500, max: 10500 },
-    /** Reinforcement interval at the end of the match. */
-    endInterval: { min: 2200, max: 4000 },
-    /** Max blue snowmen on the field (alive or respawning) at start / end. */
-    startMaxPopulation: 6,
-    endMaxPopulation: 14,
     /** Blue spawn zone as a fraction of the blue half (0 = left edge, 1 = center line). */
     zoneDepth: 0.55,
     /** Attempts to find a non-overlapping spot before skipping this spawn. */
     placementAttempts: 12,
   },
 
-  difficulty: {
-    /**
-     * Newly spawned blue snowmen get health and attack power multiplied by a
-     * value that grows from 1 to this over the match. Existing snowmen never change.
-     */
-    blueStatScaleAtEnd: 1.2,
-  },
-
-  match: {
-    /** Keep the Crystal Tree standing this long (ms) to win. */
-    duration: 100_000,
-  },
 } as const;
 
 export type GameConfig = typeof GAME_CONFIG;

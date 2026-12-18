@@ -21,6 +21,10 @@ const READY_MS = 280;
 const SHADOW_WIDTH = 46;
 /** How high a dragged snowman is lifted off the ground. */
 const DRAG_LIFT = 14;
+/** World units walked per step. */
+const STEP_LENGTH = 15;
+/** How high each walking hop goes, world units. */
+const STEP_HOP = 4;
 
 /**
  * Animation values, each a plain number that tweens or the per-frame update
@@ -60,8 +64,7 @@ export class SnowmanView {
   private readonly tracks: Phaser.GameObjects.Graphics;
   private readonly prints: { x: number; y: number; age: number }[] = [];
   private spacing = 0;
-  private swayX = 0;
-  private swayY = 0;
+  private selected = false;
   private lastX: number;
   private lastY: number;
   private facing = 1;
@@ -115,6 +118,11 @@ export class SnowmanView {
     g.strokeEllipse(0, FOOT_OFFSET, 70, 26);
   }
 
+  /** Picked up by a tap: shows its ring and range until it is sent somewhere. */
+  setSelected(selected: boolean): void {
+    this.selected = selected;
+  }
+
   /**
    * Mirror the simulation state and advance the animations.
    * @param rotation the world rotation, undone here so snowmen always stand upright
@@ -125,7 +133,7 @@ export class SnowmanView {
     this.lastX = s.x;
     this.lastY = s.y;
     this.container.setRotation(-rotation);
-    this.ring.setVisible(s.dragging && s.status === 'alive');
+    this.ring.setVisible((s.dragging || this.selected) && s.status === 'alive');
     if (screenFacing !== 0) this.facing = screenFacing < 0 ? -1 : 1;
 
     if (s.status !== this.status) this.changeStatus(s.status);
@@ -140,16 +148,17 @@ export class SnowmanView {
     this.sprite.setFrame(this.pickFrame(s));
   }
 
-  /** The poses are drawn fully dressed, so a snowman that lost clothing keeps its own picture. */
+  /** Every pose is drawn in each outfit stage, so the snowman keeps the clothes it has left. */
   private pickFrame(s: Snowman): number {
     if (s.status !== 'alive') return FRAMES.fallen;
-    if (this.stage > 0) return this.stage;
-    if (this.cheering) return FRAMES.full;
-    if (this.throwLeft > 0) return FRAMES.throw;
+    const { stage } = this;
+    if (this.cheering) return stage;
+    // The follow-through is only drawn fully dressed; otherwise the empty hand shows the ball has gone.
+    if (this.throwLeft > 0) return stage === 0 ? FRAMES.throw : stage;
     const step = s.dragging ? Math.sin(this.scene.time.now / 70) : Math.sin(this.anim.walk);
-    if (s.dragging || this.anim.walking > 0.4) return step > 0 ? FRAMES.walkA : FRAMES.walkB;
-    if (s.cooldownLeft > 0 && s.cooldownLeft <= READY_MS) return FRAMES.ready;
-    return FRAMES.full;
+    if (s.dragging || this.anim.walking > 0.4) return step > 0 ? FRAMES.walk + stage : stage;
+    if (s.cooldownLeft > 0 && s.cooldownLeft <= READY_MS) return FRAMES.windUp + stage;
+    return stage;
   }
 
   /** A piece of clothing flies off backwards. */
@@ -186,13 +195,9 @@ export class SnowmanView {
     const ease = 1 - Math.exp(-dtMs / 75);
     a.walking += (Number(moving) - a.walking) * ease;
 
-    // Bend across the direction of travel without changing collision coordinates.
-    if (moving) a.walk += distance * Math.PI / 32;
-    const offset = moving ? 6 * Math.sin(a.walk) / distance : 0;
-    this.swayX += (-dy * offset - this.swayX) * ease;
-    this.swayY += (dx * offset - this.swayY) * ease;
-    const x = s.x + this.swayX;
-    const y = s.y + this.swayY;
+    // Snowmen walk in a straight line; each step is a little hop (see animate).
+    if (moving) a.walk += (distance * Math.PI) / STEP_LENGTH;
+    const { x, y } = s;
     this.container.setPosition(x, y);
 
     this.spacing = moving ? this.spacing + distance : 0;
@@ -225,7 +230,9 @@ export class SnowmanView {
     a.lift += (targetLift - a.lift) * ease(14);
 
     const hop = this.cheering ? Math.abs(Math.sin(this.scene.time.now / 170 + this.breathPhase)) * 12 : 0;
-    const height = a.lift + a.drop + hop;
+    // A snowman has no knees: it walks in small hops, one per step.
+    const step = Math.abs(Math.sin(a.walk));
+    const height = a.lift + a.drop + hop + step * STEP_HOP * a.walking;
     const alive = s.status === 'alive';
     const breath = alive
       ? Math.sin(this.scene.time.now / 260 + this.breathPhase) * 0.02 * (1 - a.walking)
@@ -234,11 +241,13 @@ export class SnowmanView {
     const wobble = alive && this.stage === 3 ? Math.sin(this.scene.time.now / 110 + this.breathPhase) * 0.07 : 0;
 
     // Combine every effect into one transform.
-    const squash = 1 - 0.1 * a.flinch - 0.22 * a.settle + breath;
-    const stretch = 1 + 0.12 * a.flinch + 0.14 * a.settle - breath * 0.5;
+    // Squashed a little as each hop lands.
+    const landing = (1 - step) * 0.06 * a.walking;
+    const squash = 1 - 0.1 * a.flinch - 0.22 * a.settle + breath - landing;
+    const stretch = 1 + 0.12 * a.flinch + 0.14 * a.settle - breath * 0.5 + landing * 0.6;
     const tilt =
       wobble +
-      Math.cos(a.walk) * 0.1 * a.walking + // lean through each bend
+      Math.sin(a.walk) * 0.05 * a.walking + // rock gently from foot to foot
       this.facing * 0.16 * a.lean - // lean into a throw
       this.facing * 0.18 * a.flinch; // knocked back by a hit
     const scale = alive ? BASE_SCALE : BASE_SCALE * FALLEN_SCALE;

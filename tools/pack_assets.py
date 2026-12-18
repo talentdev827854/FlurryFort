@@ -8,8 +8,11 @@ It writes public/assets/ and deletes anything else in there. If `npm run dev` is
 running, save any source file afterwards so it picks up the new art. For each team it writes one 1024 x 1024
 sheet of 4 x 4 cells (frame numbers match FRAMES in src/client/game/theme.ts):
 
-    0 full outfit    1 hat off    2 hat and scarf off    3 mittens off    4 fallen over
-    5 walk A         6 walk B     7 ready to throw       8 throw
+    0-3   standing: full outfit, hat off, hat and scarf off, mittens off
+    4     fallen over
+    5-8   walking, one per outfit stage (same order as 0-3)
+    9-12  winding up a throw, one per outfit stage
+    13    throw follow-through, full outfit
 
 The frames are cleaned up so the game can swap them freely: painted shadows, haze
 and stray marks are removed, bodies have matching sizes, and the feet line up.
@@ -45,9 +48,13 @@ STANDING = [
     ("health/health_30_hat_scarf_off.png", 184),
     ("health/health_10_gloves_off.png", 184),
 ]
-# The other pose files are cut off or show parts of their neighbours.
-POSES = [("poses/walk_01.png", 212), ("poses/walk_04.png", 212), ("poses/throw_01.png", 212)]
-# The throw itself is cut off in throw_03.png, but whole in this red sheet.
+# Walking (top row) and winding up a throw (bottom row) in each outfit stage
+# (columns: full, hat off, scarf off, mittens off), drawn on one 4 x 2 sheet per team.
+ACTIONS = {
+    "red": "poses/ChatGPT Image Dec 17, 2026, 06_36_45 PM-1.png",
+    "blue": "poses/ChatGPT Image Dec 17, 2026, 06_36_46 PM-2.png",
+}
+# The follow-through of a throw, fully dressed: whole in this red sheet only.
 THROW = ("sheets/red_action_and_fall_reference.png", (408, 648, 556, 842))
 
 
@@ -111,14 +118,19 @@ def cut_out(img):
     return ground_x
 
 
-def standing(img, height):
-    """A cell with the snowman standing on the shared foot position."""
+def standing(img, height=None, k=None):
+    """A cell with the snowman standing on the shared foot position, `height` tall or scaled by `k`."""
     ground_x = cut_out(img)
     _, top, _, bottom = img.getchannel("A").point(lambda v: 255 * (v > 128)).getbbox()
-    k = height / (bottom - top)
+    if k is None:
+        k = height / (bottom - top)
     img = img.resize((round(img.width * k), round(img.height * k)), Image.Resampling.LANCZOS)
     cell = Image.new("RGBA", (CELL, CELL))
-    cell.paste(img, (round(FOOT_X - ground_x * k), round(FOOT_Y - bottom * k)))
+    x = round(FOOT_X - ground_x * k)
+    # Wide poses (an arm thrown out) slide inwards rather than lose a hand at the cell's edge.
+    left, _, right, _ = img.getbbox()
+    x = max(2 - left, min(CELL - 2 - right, x))
+    cell.paste(img, (x, round(FOOT_Y - bottom * k)))
     return cell
 
 
@@ -186,6 +198,24 @@ def to_pine(tree):
     return tree
 
 
+def action_cells(sheet):
+    """The 8 figures of an action sheet, all scaled alike so the stages keep their drawn sizes."""
+    w, h = sheet.width / 4, sheet.height / 2
+    # Arms can reach past the grid lines; bits of the neighbours this catches are dropped by cut_out.
+    m = w * 0.12
+    figures = [
+        sheet.crop((max(0, round(c * w - m)), round(r * h), min(sheet.width, round((c + 1) * w + m)), round((r + 1) * h)))
+        for r in range(2)
+        for c in range(4)
+    ]
+    # Size everything so the fully dressed walker matches the standing frames.
+    first = figures[0].copy()
+    cut_out(first)
+    _, top, _, bottom = first.getchannel("A").point(lambda v: 255 * (v > 128)).getbbox()
+    k = 212 / (bottom - top)
+    return [standing(f, k=k) for f in figures]
+
+
 def load(path):
     return Image.open(SRC / path).convert("RGBA")
 
@@ -215,9 +245,9 @@ def main():
         folder = f"characters/{team}/"
         cells = [standing(load(folder + f), h) for f, h in STANDING]
         cells.append(fallen(load(folder + "health/fall_over.png")))
-        actions = [standing(load("characters/red/" + f), h) for f, h in POSES]
-        actions.append(standing(load(THROW[0]).crop(THROW[1]), 208))
-        cells += [to_blue(c) for c in actions] if team == "blue" else actions
+        cells += action_cells(load(folder + ACTIONS[team]))
+        throw = standing(load(THROW[0]).crop(THROW[1]), 208)
+        cells.append(to_blue(throw) if team == "blue" else throw)
         sheet = Image.new("RGBA", (CELL * 4, CELL * 4))
         for i, cell in enumerate(cells):
             sheet.paste(cell, (i % 4 * CELL, i // 4 * CELL))

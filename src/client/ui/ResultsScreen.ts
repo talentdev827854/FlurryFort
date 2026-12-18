@@ -1,21 +1,35 @@
 import type * as Phaser from 'phaser';
+import { TintModes } from 'phaser';
 import type { LeaderboardEntry, PlayerRecord } from '../../shared/api';
 import { GAME_CONFIG } from '../../shared/sim/config';
-import { COLORS, textStyle } from '../game/theme';
+import { ROUND_COUNT } from '../../shared/sim/rounds';
+import { COLORS, textStyle, TEXTURES } from '../game/theme';
 import { Button } from './Button';
 import { drawCard } from './card';
 
 export type MatchSummary = {
+  round: number;
   won: boolean;
   knockouts: number;
   survivedMs: number;
   treeIntegrity: number;
+  /** This win added a crystal to the tree. */
+  earned: boolean;
+  /** Crystals on the tree after this match. */
+  crystals: number;
+};
+
+export type ResultActions = {
+  /** The next round after a win (or the same one again), or a retry after a loss. */
+  next: () => void;
+  menu: () => void;
 };
 
 const WIDTH = 430;
-const HEIGHT = 430;
+const HEIGHT = 440;
+const GEM = 30;
 
-/** End-of-match card with the result, personal best and leaderboard. */
+/** End-of-round card: the result, the crystals on the tree, the player's best and the leaderboard. */
 export class ResultsScreen {
   private readonly dim: Phaser.GameObjects.Rectangle;
   private readonly card: Phaser.GameObjects.Container;
@@ -26,10 +40,10 @@ export class ResultsScreen {
   constructor(
     scene: Phaser.Scene,
     private readonly summary: MatchSummary,
-    onAgain: () => void,
-    onMenu: () => void
+    actions: ResultActions
   ) {
-    const { won } = summary;
+    const { won, round, earned, crystals } = summary;
+    const complete = won && crystals >= ROUND_COUNT;
     const top = -HEIGHT / 2;
     this.dim = scene.add.rectangle(0, 0, 10, 10, 0x123856, 0.45).setOrigin(0).setInteractive().setDepth(29);
     const panel = scene.add.graphics();
@@ -43,32 +57,55 @@ export class ResultsScreen {
     }
     ribbon.fillStyle(won ? 0xd62f3c : 0x2c74ad).fillRoundedRect(-180, top - 26, 360, 62, 14);
     ribbon.lineStyle(3, 0xffffff, 0.55).strokeRoundedRect(-174, top - 20, 348, 50, 10);
-    const title = scene.add.text(0, top + 5, won ? 'VICTORY!' : 'DEFEAT…', textStyle(34, '#ffffff')).setOrigin(0.5);
+    let heading = 'OH NO!';
+    if (won) heading = complete && earned ? 'TREE COMPLETE!' : `ROUND ${round} CLEAR!`;
+    const title = scene.add.text(0, top + 5, heading, textStyle(30, '#ffffff')).setOrigin(0.5);
 
-    const message = won ? 'The Crystal Tree still shines!' : 'The Crystal Tree was shattered.';
-    const subtitle = scene.add.text(0, top + 64, message, textStyle(18)).setOrigin(0.5);
+    let message = 'The Christmas Tree was knocked over.';
+    if (won && complete && earned) message = 'All ten crystals shine. Merry Christmas!';
+    else if (earned) message = 'A new crystal shines on the tree!';
+    else if (won) message = 'The Christmas Tree still stands!';
+    const subtitle = scene.add.text(0, top + 62, message, textStyle(18)).setOrigin(0.5);
+
+    // The tree's crystals: one for each round, lit when earned.
+    const gems = Array.from({ length: ROUND_COUNT }, (_, i) => {
+      const x = (i - (ROUND_COUNT - 1) / 2) * (GEM + 6);
+      const gem = scene.add.image(x, top + 104, TEXTURES.crystal).setDisplaySize(GEM, GEM);
+      if (i >= crystals) gem.setTint(0x8fb3c9).setTintMode(TintModes.FILL).setAlpha(0.45);
+      return gem;
+    });
+    const newGem = earned ? gems[round - 1] : undefined;
+    if (newGem) {
+      const scale = newGem.scaleX;
+      newGem.setScale(scale * 2.2);
+      scene.tweens.add({ targets: newGem, scale, duration: 500, delay: 300, ease: 'Back.easeOut' });
+    }
+
     this.body = scene.add
-      .text(0, top + 86, '', { ...textStyle(16, COLORS.muted), align: 'center', lineSpacing: 5 })
+      .text(0, top + 130, '', { ...textStyle(16, COLORS.muted), align: 'center', lineSpacing: 5 })
       .setOrigin(0.5, 0);
     this.board = scene.add
-      .text(0, top + 182, 'Loading leaderboard…', {
+      .text(0, top + 226, 'Loading leaderboard…', {
         ...textStyle(15, COLORS.inkCss, false),
         align: 'center',
-        lineSpacing: 5,
+        lineSpacing: 4,
       })
       .setOrigin(0.5, 0);
     this.crown = scene.add
       .image(-178, top - 34, 'ui-crown')
       .setDisplaySize(64, 64)
       .setAngle(-18)
-      .setVisible(false);
+      .setVisible(complete && earned);
     const y = HEIGHT / 2 - 44;
-    const again = new Button(scene, 'Play again', onAgain, { art: 'play', width: 190 }).setPosition(-82, y);
-    const menu = new Button(scene, 'Menu', onMenu, { art: 'menu', width: 140 }).setPosition(104, y);
+    let nextLabel = 'Try again';
+    if (won) nextLabel = round < ROUND_COUNT ? 'Next round' : 'Play again';
+    const next = new Button(scene, nextLabel, actions.next, { art: won ? 'play' : 'restart', width: 190 });
+    next.setPosition(-82, y);
+    const menu = new Button(scene, 'Menu', actions.menu, { art: 'menu', width: 140 }).setPosition(104, y);
 
     this.card = scene.add
-      .container(0, 0, [panel, ribbon, title, subtitle, this.body, this.board])
-      .add([this.crown, again.container, menu.container])
+      .container(0, 0, [panel, ribbon, title, subtitle, ...gems, this.body, this.board])
+      .add([this.crown, next.container, menu.container])
       .setDepth(30);
     this.setRecord(null, false);
     for (const o of [this.dim, this.card]) {
@@ -78,16 +115,15 @@ export class ResultsScreen {
   }
 
   setRecord(record: PlayerRecord | null, newBest: boolean): void {
-    this.crown.setVisible(newBest);
-    const { won, knockouts, survivedMs, treeIntegrity } = this.summary;
+    const { won, knockouts, survivedMs, treeIntegrity, crystals } = this.summary;
+    const hearts = GAME_CONFIG.tree.integrity;
     const lines = [
-      `${knockouts} blue ${knockouts === 1 ? 'snowman' : 'snowmen'} defeated`,
-      won
-        ? `${treeIntegrity} of ${GAME_CONFIG.tree.integrity} crystals left`
-        : `Held out for ${Math.floor(survivedMs / 1000)} seconds`,
+      `${crystals} of ${ROUND_COUNT} crystals on your tree`,
+      `${knockouts} blue ${knockouts === 1 ? 'snowman' : 'snowmen'} defeated  ·  ` +
+        (won ? `${treeIntegrity} of ${hearts} hearts left` : `held out ${Math.floor(survivedMs / 1000)} s`),
     ];
     if (newBest) lines.push('New personal best!');
-    else if (record) lines.push(`Your best: ${record.bestKnockouts} defeated`);
+    else if (record) lines.push(`Your best: ${record.bestKnockouts} defeated in one round`);
     this.body.setText(lines.join('\n'));
   }
 
@@ -97,11 +133,11 @@ export class ResultsScreen {
       return;
     }
     if (entries.length === 0) {
-      this.board.setText('No scores yet: you could be first!');
+      this.board.setText('No trees lit yet: yours could be first!');
       return;
     }
-    const rows = entries.map((e) => `${e.rank}. u/${e.username}  ·  ${e.knockouts}`);
-    this.board.setText(['TOP DEFENDERS', ...rows].join('\n'));
+    const rows = entries.map((e) => `${e.rank}. u/${e.username}  ·  ${e.crystals} ${e.crystals === 1 ? 'crystal' : 'crystals'}`);
+    this.board.setText(['BRIGHTEST TREES', ...rows].join('\n'));
   }
 
   layout(width: number, height: number): void {

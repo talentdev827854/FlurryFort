@@ -1,9 +1,10 @@
 import type * as Phaser from 'phaser';
 import { timeLeft } from '../../shared/sim/battle';
 import { GAME_CONFIG } from '../../shared/sim/config';
+import { ROUND_COUNT } from '../../shared/sim/rounds';
 import type { GameState } from '../../shared/sim/types';
 import { isMuted, setMuted } from '../audio/sfx';
-import { COLORS, textStyle } from '../game/theme';
+import { COLORS, textStyle, TEXTURES } from '../game/theme';
 import { drawPlate } from './card';
 
 export const HUD_HEIGHT = 62;
@@ -15,7 +16,7 @@ const HURRY_SECONDS = 10;
 const formatTime = (seconds: number): string =>
   `${Math.floor(seconds / 60)}:${String(seconds % 60).padStart(2, '0')}`;
 
-/** Top bar: blue snowmen defeated, time left, the Crystal Tree's integrity, pause and sound. */
+/** Top bar: blue snowmen defeated, the round and its time left, the Christmas Tree's hearts, pause and sound. */
 export class GameHUD {
   private readonly plates: Phaser.GameObjects.Graphics;
   private readonly progress: Phaser.GameObjects.Graphics;
@@ -23,6 +24,7 @@ export class GameHUD {
   private readonly defeatedLabel: Phaser.GameObjects.Text;
   private readonly defeated: Phaser.GameObjects.Text;
   private readonly time: Phaser.GameObjects.Text;
+  private readonly roundLabel: Phaser.GameObjects.Text;
   private readonly treeLabel: Phaser.GameObjects.Text;
   private readonly pips: Phaser.GameObjects.Image[];
   private readonly pause: Phaser.GameObjects.Image;
@@ -31,6 +33,8 @@ export class GameHUD {
   private timer = { x: 0, w: 0 };
   private shown = { defeated: 0, seconds: -1, integrity: -1, progress: -1 };
   private pipScale = 1;
+  private round = 0;
+  private compact = false;
 
   constructor(
     private readonly scene: Phaser.Scene,
@@ -41,9 +45,10 @@ export class GameHUD {
     this.flake = scene.add.image(0, 0, 'ui-snowflake');
     this.defeatedLabel = scene.add.text(0, 0, 'DEFEATED', textStyle(11, '#cfeaff')).setOrigin(0, 0.5);
     this.defeated = scene.add.text(0, 0, '0', textStyle(22, '#ffffff')).setOrigin(0, 0.5);
-    this.time = scene.add.text(0, 0, '', textStyle(24, '#ffffff')).setOrigin(0.5);
-    this.treeLabel = scene.add.text(0, 0, 'CRYSTAL TREE', textStyle(11, COLORS.goldCss)).setOrigin(0.5);
-    this.pips = Array.from({ length: GAME_CONFIG.tree.integrity }, () => scene.add.image(0, 0, 'ui-crystal_pip'));
+    this.time = scene.add.text(0, 0, '', textStyle(20, '#ffffff')).setOrigin(0.5);
+    this.roundLabel = scene.add.text(0, 0, '', textStyle(11, COLORS.goldCss)).setOrigin(0.5);
+    this.treeLabel = scene.add.text(0, 0, 'CHRISTMAS TREE', textStyle(11, COLORS.goldCss)).setOrigin(0.5);
+    this.pips = Array.from({ length: GAME_CONFIG.tree.integrity }, () => scene.add.image(0, 0, TEXTURES.heart));
     this.pause = this.iconButton('ui-pause', onPause);
     this.sound = this.iconButton('ui-sound', () => {
       setMuted(!isMuted());
@@ -51,7 +56,7 @@ export class GameHUD {
     });
     this.muteLine = scene.add.graphics().setVisible(isMuted());
     // Created back to front; the shared depth keeps that order above the field.
-    for (const o of [this.plates, this.progress, this.flake, this.defeatedLabel, this.defeated, this.time]) {
+    for (const o of [this.plates, this.progress, this.flake, this.defeatedLabel, this.defeated, this.time, this.roundLabel]) {
       o.setDepth(10);
     }
     for (const o of [this.treeLabel, ...this.pips, this.pause, this.sound, this.muteLine]) o.setDepth(10);
@@ -66,8 +71,14 @@ export class GameHUD {
     return icon;
   }
 
+  private setRoundLabel(): void {
+    this.roundLabel.setText(this.compact ? `ROUND ${this.round}` : `ROUND ${this.round} / ${ROUND_COUNT}`);
+  }
+
   layout(width: number): void {
     const compact = width < 640;
+    this.compact = compact;
+    this.setRoundLabel();
     const pad = compact ? 8 : 14;
     const gap = compact ? 4 : 8;
     const mid = PLATE_Y + PLATE_H / 2;
@@ -98,7 +109,7 @@ export class GameHUD {
     const treeW = pip * this.pips.length + (compact ? 12 : 30);
     const treeX = pauseX - r - gap - treeW;
     drawPlate(g, treeX, PLATE_Y, treeW, PLATE_H, COLORS.gold);
-    this.treeLabel.setText(compact ? 'TREE' : 'CRYSTAL TREE').setPosition(treeX + treeW / 2, PLATE_Y + 12);
+    this.treeLabel.setText(compact ? 'TREE' : 'CHRISTMAS TREE').setPosition(treeX + treeW / 2, PLATE_Y + 12);
     this.pips.forEach((p, i) => {
       const x = treeX + treeW / 2 + (i - (this.pips.length - 1) / 2) * pip;
       p.setDisplaySize(pip - 2, pip - 2).setPosition(x, PLATE_Y + 31);
@@ -111,12 +122,17 @@ export class GameHUD {
     const to = treeX - gap;
     const x = Math.max(from + timeW / 2, Math.min(width / 2, to - timeW / 2));
     drawPlate(g, x - timeW / 2, PLATE_Y, timeW, PLATE_H, COLORS.gold);
-    this.time.setPosition(x, mid - 4);
+    this.roundLabel.setPosition(x, PLATE_Y + 10);
+    this.time.setPosition(x, mid + 3);
     this.timer = { x, w: timeW - 24 };
     this.shown = { ...this.shown, seconds: -1, integrity: -1, progress: -1 };
   }
 
   update(state: GameState): void {
+    if (state.round.number !== this.round) {
+      this.round = state.round.number;
+      this.setRoundLabel();
+    }
     if (state.knockouts !== this.shown.defeated) {
       this.shown.defeated = state.knockouts;
       this.defeated.setText(String(state.knockouts)).setScale(1.35);
@@ -129,11 +145,11 @@ export class GameHUD {
       this.time.setText(formatTime(seconds)).setColor(seconds <= HURRY_SECONDS ? '#ff9aa5' : '#ffffff');
     }
 
-    const left = Math.round((timeLeft(state) / GAME_CONFIG.match.duration) * this.timer.w);
+    const left = Math.round((timeLeft(state) / state.round.durationMs) * this.timer.w);
     if (left !== this.shown.progress) {
       this.shown.progress = left;
       const { x, w } = this.timer;
-      const y = PLATE_Y + PLATE_H - 11;
+      const y = PLATE_Y + PLATE_H - 7;
       this.progress.clear().fillStyle(0x0e3554, 0.7).fillRoundedRect(x - w / 2, y, w, 4, 2);
       if (left > 3) this.progress.fillStyle(COLORS.ice).fillRoundedRect(x - w / 2, y, left, 4, 2);
     }

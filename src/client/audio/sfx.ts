@@ -112,6 +112,9 @@ export const sfx = {
   reinforcement: () => tone(220, 260, 0.12, 0.035, 'square'),
   respawn: () => tone(520, 780, 0.1, 0.05, 'sine'),
   tick: () => tone(880, 880, 0.06, 0.05, 'sine'),
+  /** A snowman is picked up, then sent to a spot. */
+  pick: () => tone(600, 900, 0.08, 0.04, 'triangle'),
+  order: () => [700, 520].forEach((f, i) => tone(f, f, 0.07, 0.04, 'triangle', i * 0.06)),
   go: () => tone(660, 1320, 0.18, 0.07, 'triangle'),
   victory: () => [523, 659, 784, 1047].forEach((f, i) => tone(f, f, 0.22, 0.07, 'triangle', i * 0.12)),
   defeat: () => [392, 330, 262, 196].forEach((f, i) => tone(f, f * 0.98, 0.26, 0.07, 'triangle', i * 0.15)),

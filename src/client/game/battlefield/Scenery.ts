@@ -48,6 +48,13 @@ export class Scenery {
     snow.setScale(scale, Math.max(scale, snowScale)).setPosition(width / 2, horizonY);
   }
 
+  destroy(): void {
+    this.sky?.destroy();
+    this.snow?.destroy();
+    for (const f of this.flakes) f.dot.destroy();
+    this.flakes.length = 0;
+  }
+
   update(dtMs: number): void {
     const { width, height } = this.scene.scale;
     const t = this.scene.time.now / 1000;

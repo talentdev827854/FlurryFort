@@ -42,6 +42,10 @@ export const TEXTURES = {
   shard: 'crystal-shard',
   sparkle: 'crystal-sparkle',
   logo: 'logo',
+  /** Crystals earned for the Christmas Tree, one per round cleared. */
+  crystal: 'ui-crystal_pip',
+  /** The tree's health in a round (drawn in BootScene). */
+  heart: 'ui-heart',
 } as const;
 
 /** Small images in /assets/props and /assets/ui, loaded under `prop-…` and `ui-…`. */
@@ -50,34 +54,58 @@ export const ICONS = ['crystal_pip', 'pause', 'play', 'snowflake', 'sound', 'tro
 export const BUTTONS = ['how_to_play', 'menu', 'play', 'restart', 'resume'] as const;
 export type ButtonArt = (typeof BUTTONS)[number];
 
-/** Frames of the team sheets (see tools/pack_assets.py). 0-3 match the outfit stages. */
+/**
+ * Frames of the team sheets (see tools/pack_assets.py). Standing frames 0-3
+ * match the outfit stages; so do the walking and wind-up frames: add the stage.
+ */
 export const FRAMES = {
   full: 0,
   fallen: 4,
-  walkA: 5,
-  walkB: 6,
-  ready: 7,
-  throw: 8,
+  /** Mid-stride, one per outfit stage (walk + stage). A step alternates it with the standing frame. */
+  walk: 5,
+  /** Snowball raised to throw, one per outfit stage (windUp + stage). */
+  windUp: 9,
+  /** The follow-through of a throw, fully dressed. */
+  throw: 13,
 } as const;
 /** Size of one snowman frame in pixels. */
 export const FRAME_SIZE = 256;
-/** Size of one Crystal Tree frame in pixels. */
+/** Size of one Christmas Tree frame in pixels. */
 export const TREE_FRAME_SIZE = 512;
 
-/** Painted scenery, with how far down the picture its snow field starts (0..1). */
+/**
+ * Painted scenery for each round, in order (round 1 first), with how far down
+ * the picture its snow field starts (0..1). The day passes as the rounds go by:
+ * bright morning, forests, sunrise, sunset, mist, and Christmas Eve at twilight.
+ */
 export const BACKGROUNDS = [
   { file: 'bg_01_classic_mountains', horizon: 0.36 },
-  { file: 'bg_08_twilight_mountains', horizon: 0.43 },
-  { file: 'bg_06_golden_sunrise', horizon: 0.38 },
   { file: 'bg_02_snowy_valley', horizon: 0.44 },
-  { file: 'bg_05_pink_sunset', horizon: 0.41 },
   { file: 'bg_03_pine_forest', horizon: 0.38 },
-  { file: 'bg_09_sunrise_peaks', horizon: 0.52 },
   { file: 'bg_07_frosty_pines', horizon: 0.3 },
   { file: 'bg_04_blue_mountain_field', horizon: 0.49 },
+  { file: 'bg_06_golden_sunrise', horizon: 0.38 },
+  { file: 'bg_09_sunrise_peaks', horizon: 0.52 },
+  { file: 'bg_05_pink_sunset', horizon: 0.41 },
   { file: 'bg_10_misty_mountains', horizon: 0.48 },
+  { file: 'bg_08_twilight_mountains', horizon: 0.43 },
 ] as const;
 export type BackgroundArt = (typeof BACKGROUNDS)[number];
+
+/** The scenery of round `round` (1-based). */
+export const backgroundFor = (round: number): BackgroundArt =>
+  BACKGROUNDS[Math.max(0, round - 1) % BACKGROUNDS.length] ?? BACKGROUNDS[0];
+
+/** Load a round's scenery if it is not loaded yet. Call `then` when it is ready. */
+export const loadBackground = (scene: Phaser.Scene, art: BackgroundArt, then: () => void): void => {
+  if (scene.textures.exists(art.file)) {
+    then();
+    return;
+  }
+  scene.load.image(art.file, `/assets/backgrounds/${art.file}.jpg`);
+  scene.load.once('complete', then);
+  scene.load.start();
+};
 
 /** Snowman sprite height in world units (the field is 960 x 540). */
 export const SNOWMAN_HEIGHT = 92;
